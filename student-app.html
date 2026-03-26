@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student API Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        input[type="text"]:focus {
+            border-color: #007bff;
+            outline: none;
+        }
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .btn-primary {
+            background-color: #007bff;
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #0056b3;
+        }
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background-color: #545b62;
+        }
+        .btn-success {
+            background-color: #28a745;
+            color: white;
+        }
+        .btn-success:hover {
+            background-color: #1e7e34;
+        }
+        .message {
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .info {
+            background-color: #cce7ff;
+            color: #004085;
+            border: 1px solid #b3d7ff;
+        }
+        .student-list {
+            margin-top: 30px;
+        }
+        .student-item {
+            background: #f8f9fa;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            border-left: 4px solid #007bff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .student-id {
+            font-weight: bold;
+            color: #007bff;
+        }
+        .student-name {
+            flex-grow: 1;
+            margin-left: 15px;
+        }
+        .loading {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎓 Student Management System</h1>
+
+        <div id="messages"></div>
+
+        <div class="form-group">
+            <input type="text" id="studentName" placeholder="Enter student name" maxlength="100">
+        </div>
+
+        <div class="button-group">
+            <button class="btn-primary" onclick="addStudent()">➕ Add Student</button>
+            <button class="btn-secondary" onclick="getStudents()">📋 Refresh List</button>
+            <button class="btn-success" onclick="testConnection()">🔗 Test Connection</button>
+        </div>
+
+        <div class="student-list">
+            <h2>📚 Students (<span id="studentCount">0</span>)</h2>
+            <div id="studentList">
+                <p class="info">Loading students...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080';
+        let isLoading = false;
+
+        // Utility functions
+        function showMessage(message, type = 'info') {
+            const messagesDiv = document.getElementById('messages');
+            messagesDiv.innerHTML = `<div class="message ${type}">${message}</div>`;
+            setTimeout(() => messagesDiv.innerHTML = '', 5000);
+        }
+
+        function setLoading(loading) {
+            isLoading = loading;
+            const buttons = document.querySelectorAll('button');
+            const inputs = document.querySelectorAll('input');
+
+            buttons.forEach(btn => {
+                if (loading) {
+                    btn.classList.add('loading');
+                    btn.disabled = true;
+                } else {
+                    btn.classList.remove('loading');
+                    btn.disabled = false;
+                }
+            });
+
+            inputs.forEach(input => {
+                input.disabled = loading;
+            });
+        }
+
+        function updateStudentList(students) {
+            const studentList = document.getElementById('studentList');
+            const studentCount = document.getElementById('studentCount');
+
+            studentCount.textContent = students.length;
+
+            if (students.length === 0) {
+                studentList.innerHTML = '<p class="info">No students added yet. Add your first student above!</p>';
+                return;
+            }
+
+            studentList.innerHTML = students.map(student => `
+                <div class="student-item">
+                    <span class="student-id">#${student.id}</span>
+                    <span class="student-name">${student.name}</span>
+                </div>
+            `).join('');
+        }
+
+        // API functions
+        async function testConnection() {
+            try {
+                showMessage('🔄 Testing connection to backend...', 'info');
+                setLoading(true);
+
+                const response = await fetch(`${API_BASE}/students/test`);
+
+                if (response.ok) {
+                    const text = await response.text();
+                    showMessage(`✅ Connection successful: ${text}`, 'success');
+                } else {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+            } catch (error) {
+                console.error('Connection test failed:', error);
+                showMessage(`❌ Connection failed: ${error.message}`, 'error');
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        async function getStudents() {
+            try {
+                console.log('📥 Fetching students...');
+                setLoading(true);
+
+                const response = await fetch(`${API_BASE}/students`);
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const students = await response.json();
+                console.log('✅ Students fetched:', students);
+                updateStudentList(students);
+                showMessage(`✅ Loaded ${students.length} students`, 'success');
+
+            } catch (error) {
+                console.error('❌ Failed to fetch students:', error);
+                showMessage(`❌ Failed to load students: ${error.message}`, 'error');
+                updateStudentList([]);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        async function addStudent() {
+            const nameInput = document.getElementById('studentName');
+            const name = nameInput.value.trim();
+
+            if (!name) {
+                showMessage('❌ Please enter a student name', 'error');
+                nameInput.focus();
+                return;
+            }
+
+            if (name.length > 100) {
+                showMessage('❌ Student name is too long (max 100 characters)', 'error');
+                return;
+            }
+
+            try {
+                console.log('📤 Adding student:', name);
+                showMessage('🔄 Adding student...', 'info');
+                setLoading(true);
+
+                const response = await fetch(`${API_BASE}/students`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ name: name })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const student = await response.json();
+                console.log('✅ Student added:', student);
+
+                showMessage(`✅ "${student.name}" added successfully!`, 'success');
+                nameInput.value = '';
+
+                // Refresh the student list
+                await getStudents();
+
+            } catch (error) {
+                console.error('❌ Failed to add student:', error);
+                showMessage(`❌ Failed to add student: ${error.message}`, 'error');
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        // Handle Enter key
+        document.getElementById('studentName').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                addStudent();
+            }
+        });
+
+        // Load students on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🚀 Student Management System loaded');
+            getStudents();
+        });
+
+        // Auto-refresh every 30 seconds
+        setInterval(getStudents, 30000);
+    </script>
+</body>
+</html>

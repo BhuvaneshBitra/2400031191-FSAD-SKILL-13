@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student API Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .result { margin: 10px 0; padding: 10px; border-radius: 4px; }
+        .success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        button { padding: 10px 15px; margin: 5px; cursor: pointer; }
+        input { padding: 8px; margin: 5px; width: 200px; }
+    </style>
+</head>
+<body>
+    <h1>Student API Test</h1>
+
+    <div>
+        <input type="text" id="studentName" placeholder="Enter student name">
+        <button onclick="addStudent()">Add Student</button>
+        <button onclick="testConnection()">Test Connection</button>
+        <button onclick="getStudents()">Get Students</button>
+    </div>
+
+    <div id="result"></div>
+
+    <script>
+        function showResult(message, isSuccess = true) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = `<div class="result ${isSuccess ? 'success' : 'error'}">${message}</div>`;
+            console.log(message);
+        }
+
+        async function testConnection() {
+            try {
+                showResult('Testing connection to backend...');
+                const response = await fetch('http://localhost:8080/students/test');
+
+                if (response.ok) {
+                    const text = await response.text();
+                    showResult(`✅ Connection successful: ${text}`);
+                } else {
+                    showResult(`❌ Connection failed: ${response.status} ${response.statusText}`, false);
+                }
+            } catch (error) {
+                showResult(`❌ Network error: ${error.message}`, false);
+            }
+        }
+
+        async function getStudents() {
+            try {
+                showResult('Fetching students...');
+                const response = await fetch('http://localhost:8080/students');
+
+                if (response.ok) {
+                    const students = await response.json();
+                    showResult(`✅ Found ${students.length} students: ${students.map(s => s.name).join(', ')}`);
+                } else {
+                    showResult(`❌ Failed to get students: ${response.status} ${response.statusText}`, false);
+                }
+            } catch (error) {
+                showResult(`❌ Network error: ${error.message}`, false);
+            }
+        }
+
+        async function addStudent() {
+            const name = document.getElementById('studentName').value.trim();
+
+            if (!name) {
+                showResult('Please enter a student name', false);
+                return;
+            }
+
+            try {
+                showResult(`Adding student: ${name}...`);
+                const response = await fetch('http://localhost:8080/students', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ name: name })
+                });
+
+                if (response.ok) {
+                    const student = await response.json();
+                    showResult(`✅ Student added: ${student.name} (ID: ${student.id})`);
+                    document.getElementById('studentName').value = '';
+                } else {
+                    const errorText = await response.text();
+                    showResult(`❌ Failed to add student: ${response.status} ${response.statusText} - ${errorText}`, false);
+                }
+            } catch (error) {
+                showResult(`❌ Network error: ${error.message}`, false);
+            }
+        }
+    </script>
+</body>
+</html>
